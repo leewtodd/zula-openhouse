@@ -1,0 +1,12 @@
+app = "zula-openhouse"
+primary_region = "iad"
+
+[build]
+
+[http_service]
+  internal_port = 8001
+  force_https = true
+
+[mounts]
+  source = "openhouse_data"
+  destination = "/data"
