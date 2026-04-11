@@ -162,7 +162,7 @@ export default function QueueBoard() {
 
   const getStatusBanner = () => {
     if (isInDemo) {
-      const startedAt = new Date(currentDemo.started_at);
+      const startedAt = new Date(currentDemo.started_at + 'Z');
       const elapsedMinutes = Math.floor(
         (Date.now() - startedAt.getTime()) / (1000 * 60)
       );
@@ -173,7 +173,7 @@ export default function QueueBoard() {
         </div>
       );
     } else if (isCalled) {
-      const calledAt = new Date(calledEntry.called_at);
+      const calledAt = new Date(calledEntry.called_at + 'Z');
       const minutesAgo = Math.floor(
         (Date.now() - calledAt.getTime()) / (1000 * 60)
       );
@@ -272,7 +272,7 @@ export default function QueueBoard() {
   return (
     <div className="min-h-screen bg-white">
       {/* Station Selector */}
-      <div className="flex gap-2 overflow-x-auto pb-2 px-4 pt-4 border-b border-gray-200">
+      <div className="flex flex-wrap gap-2 pb-2 px-4 pt-4 border-b border-gray-200">
         {stations.map((station) => {
           const queueCount = station.queue_depth || 0;
 
@@ -280,7 +280,7 @@ export default function QueueBoard() {
             <button
               key={station.id}
               onClick={() => setSelectedStationId(station.id)}
-              className={`px-4 py-2 rounded-full text-sm font-medium whitespace-nowrap transition-colors ${
+              className={`px-4 py-2 rounded-full text-sm font-medium transition-colors ${
                 selectedStationId === station.id
                   ? 'bg-teal text-white'
                   : 'bg-gray-100 text-ink-light hover:bg-gray-200'

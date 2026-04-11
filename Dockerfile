@@ -12,18 +12,21 @@ RUN npm run build
 FROM python:3.11-slim
 WORKDIR /app
 
-# Copy built frontend into server/static
-COPY --from=builder /app/server/static ./server/static
-
 # Copy server code
 COPY server/ ./server/
 COPY requirements.txt .
+COPY wsgi.py .
+COPY manage.py .
+COPY run.py .
+
+# Copy built frontend into server/static
+COPY --from=builder /app/client/dist ./server/static/
 
 # Install Python dependencies
 RUN pip install --no-cache-dir -r requirements.txt
 
 # Expose port
-EXPOSE 8001
+EXPOSE 8080
 
-# Run with gunicorn
-CMD ["gunicorn", "--bind", "0.0.0.0:8001", "--workers", "2", "server.app:app"]
+# Run with gunicorn (single worker required for SQLite)
+CMD ["gunicorn", "--bind", "0.0.0.0:8080", "--workers", "1", "--timeout", "120", "wsgi:app"]

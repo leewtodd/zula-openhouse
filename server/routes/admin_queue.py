@@ -49,7 +49,7 @@ def get_queue(station_id):
     current_demo_info = None
     if current_demo:
         # Calculate elapsed minutes
-        elapsed_minutes = int((datetime.now() - datetime.fromisoformat(current_demo['called_at'].replace('Z', '+00:00'))).total_seconds() / 60)
+        elapsed_minutes = int((datetime.utcnow() - datetime.fromisoformat(current_demo['called_at'].replace('Z', '').replace('+00:00', ''))).total_seconds() / 60)
         current_demo_info = {
             'entry_id': current_demo['id'],
             'guest_name': f"{current_demo['first_name']} {current_demo['last_name']}",
@@ -89,8 +89,8 @@ def get_queue(station_id):
     queue = []
     for entry in queue_entries:
         # Calculate waited_minutes
-        created = datetime.fromisoformat(entry['created_at'].replace('Z', '+00:00'))
-        waited_minutes = int((datetime.now() - created).total_seconds() / 60)
+        created = datetime.fromisoformat(entry['created_at'].replace('Z', '').replace('+00:00', ''))
+        waited_minutes = int((datetime.utcnow() - created).total_seconds() / 60)
 
         queue_item = {
             'entry_id': entry['id'],

@@ -431,7 +431,7 @@ export default function Registration() {
                       {entry.station_name}
                     </p>
                     <p className="text-sm text-teal font-medium">
-                      You're #{entry.position} in line
+                      You're #{entry.position_in_queue} in line
                     </p>
                     <p className="text-xs text-ink-light">
                       ~{entry.estimated_wait_minutes} min estimated wait

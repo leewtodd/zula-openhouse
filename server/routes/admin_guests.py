@@ -51,6 +51,10 @@ def list_guests():
 
     result = []
     for guest in guests:
+        queued = db.execute(
+            "SELECT station_id FROM queue_entries WHERE guest_id = ? AND status IN ('WAITING', 'CALLED', 'IN_DEMO', 'ON_HOLD')",
+            (guest['id'],)
+        ).fetchall()
         result.append({
             'id': guest['id'],
             'first_name': guest['first_name'],
@@ -61,7 +65,8 @@ def list_guests():
             'registered_at': guest['registered_at'],
             'interest_count': guest['interest_count'],
             'demos_completed': guest['demos_completed'],
-            'demos_pending': guest['demos_pending']
+            'demos_pending': guest['demos_pending'],
+            'queued_station_ids': [row['station_id'] for row in queued]
         })
 
     return jsonify({'guests': result}), 200

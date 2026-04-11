@@ -1,7 +1,7 @@
 """Flask app factory for Zula Open House event application."""
 import uuid
 import os
-from flask import Flask, jsonify
+from flask import Flask, jsonify, send_from_directory
 from flask_cors import CORS
 from server.db import get_db, close_db, init_db
 from server.seed import seed_db
@@ -12,7 +12,8 @@ def create_app(test_config=None):
     app = Flask(__name__)
 
     # Load config
-    app.config['DATABASE_PATH'] = os.getenv('DATABASE_PATH', 'openhouse.db')
+    default_db = '/data/openhouse.db' if os.getenv('FLASK_ENV') == 'production' else 'openhouse.db'
+    app.config['DATABASE_PATH'] = os.getenv('DATABASE_PATH', default_db)
 
     # Override with test config if provided
     if test_config:
@@ -83,6 +84,19 @@ def create_app(test_config=None):
     app.register_blueprint(guests_bp)
     app.register_blueprint(queue_bp)
     app.register_blueprint(export_bp)
+
+    # SPA fallback — serve React frontend in production
+    static_dir = os.path.join(os.path.dirname(__file__), 'static')
+    if os.path.exists(os.path.join(static_dir, 'index.html')):
+        @app.route('/', defaults={'path': ''})
+        @app.route('/<path:path>')
+        def serve_spa(path):
+            # Serve static files if they exist (JS, CSS, images)
+            file_path = os.path.join(static_dir, path)
+            if path and os.path.exists(file_path) and os.path.isfile(file_path):
+                return send_from_directory(static_dir, path)
+            # Otherwise serve index.html for client-side routing
+            return send_from_directory(static_dir, 'index.html')
 
     return app
 

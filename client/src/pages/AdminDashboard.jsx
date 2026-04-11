@@ -1,13 +1,23 @@
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useRef } from 'react';
 import { api } from '../api';
 import { useToast } from '../context/ToastContext';
 import ConfirmDialog from '../components/ConfirmDialog';
 import LoadingSpinner from '../components/LoadingSpinner';
 
+function formatPhone(phone) {
+  if (!phone) return '';
+  const digits = phone.replace(/\D/g, '');
+  if (digits.length === 10) {
+    return `(${digits.slice(0, 3)}) ${digits.slice(3, 6)}-${digits.slice(6)}`;
+  }
+  return phone;
+}
+
 export default function AdminDashboard() {
   // Stats Panel
   const [stats, setStats] = useState(null);
   const [statsLoading, setStatsLoading] = useState(false);
+  const isInitialStatsLoad = useRef(true);
 
   // Guest Management
   const [guests, setGuests] = useState([]);
@@ -15,6 +25,7 @@ export default function AdminDashboard() {
   const [guestSearchTimeout, setGuestSearchTimeout] = useState(null);
   const [editingGuestId, setEditingGuestId] = useState(null);
   const [editGuestData, setEditGuestData] = useState({});
+  const [queueDropdownGuestId, setQueueDropdownGuestId] = useState(null);
   const [showRegisterModal, setShowRegisterModal] = useState(false);
   const [registrationFormData, setRegistrationFormData] = useState({
     first_name: '',
@@ -55,8 +66,8 @@ export default function AdminDashboard() {
   const [expandedPanels, setExpandedPanels] = useState({
     stats: true,
     guests: true,
-    interests: true,
-    stations: true,
+    interests: false,
+    stations: false,
   });
 
   const { showToast } = useToast();
@@ -64,7 +75,9 @@ export default function AdminDashboard() {
 
   // Load stats
   const loadStats = useCallback(async () => {
-    setStatsLoading(true);
+    if (isInitialStatsLoad.current) {
+      setStatsLoading(true);
+    }
     try {
       const data = await api.get('/api/admin/stats');
       setStats(data);
@@ -72,6 +85,7 @@ export default function AdminDashboard() {
       showToast('Failed to load stats', 'error');
     } finally {
       setStatsLoading(false);
+      isInitialStatsLoad.current = false;
     }
   }, [showToast]);
 
@@ -151,6 +165,7 @@ export default function AdminDashboard() {
   // Guest Management Handlers
   const handleEditGuest = (guest) => {
     setEditingGuestId(guest.id);
+    setQueueDropdownGuestId(null);
     setEditGuestData({
       first_name: guest.first_name,
       last_name: guest.last_name,
@@ -180,6 +195,7 @@ export default function AdminDashboard() {
         station_id: stationId,
       });
       showToast('Guest added to queue', 'success');
+      setQueueDropdownGuestId(null);
       loadGuests(guestSearch);
     } catch (err) {
       if (err.status === 409) {
@@ -326,139 +342,6 @@ export default function AdminDashboard() {
 
   return (
     <div className="min-h-screen bg-white py-6">
-      {/* Stats Panel */}
-      <div className="bg-white rounded-xl shadow-sm border border-gray-100 p-6 mb-6">
-        <button
-          onClick={() => togglePanel('stats')}
-          className="w-full flex items-center justify-between"
-        >
-          <h2 className="text-lg font-semibold text-ink">Stats</h2>
-          <span>{expandedPanels.stats ? '▼' : '▶'}</span>
-        </button>
-
-        {expandedPanels.stats && (
-          <div className="mt-4">
-            {statsLoading ? (
-              <LoadingSpinner />
-            ) : stats ? (
-              <div>
-                {/* Hero numbers */}
-                <div className="grid grid-cols-2 gap-4 mb-6">
-                  <div className="bg-gray-50 rounded-xl p-4 text-center">
-                    <div className="text-4xl font-bold text-teal">
-                      {stats.total_registrations || 0}
-                    </div>
-                    <div className="text-sm text-ink-light">Total Guests</div>
-                  </div>
-                  <div className="bg-gray-50 rounded-xl p-4 text-center">
-                    <div className="text-4xl font-bold text-teal">
-                      {stats.total_demos_completed || 0}
-                    </div>
-                    <div className="text-sm text-ink-light">Demos Completed</div>
-                  </div>
-                </div>
-
-                {/* Interest breakdowns */}
-                {stats.registrations_by_interest && (
-                  <div className="mb-6">
-                    <h3 className="text-sm font-semibold text-ink mb-3">
-                      Registrations by Interest
-                    </h3>
-                    {stats.registrations_by_interest.length > 0 ? (
-                      stats.registrations_by_interest.map((item, idx) => (
-                        <div
-                          key={idx}
-                          className="flex items-center justify-between py-2 border-b border-gray-50"
-                        >
-                          <span className="text-sm">{item.label}</span>
-                          <div className="flex items-center gap-2">
-                            <div className="h-2 w-24 bg-teal/20 rounded overflow-hidden">
-                              <div
-                                className="h-full bg-teal"
-                                style={{
-                                  width: `${
-                                    (item.count /
-                                      Math.max(
-                                        ...stats.registrations_by_interest.map(
-                                          (i) => i.count
-                                        )
-                                      )) *
-                                    100
-                                  }%`,
-                                }}
-                              />
-                            </div>
-                            <span className="text-sm text-ink-light w-8">
-                              {item.count}
-                            </span>
-                          </div>
-                        </div>
-                      ))
-                    ) : (
-                      <p className="text-sm text-ink-light">No data</p>
-                    )}
-                  </div>
-                )}
-
-                {/* Referral source breakdowns */}
-                {stats.registrations_by_referral && (
-                  <div className="mb-6">
-                    <h3 className="text-sm font-semibold text-ink mb-3">
-                      Registrations by Referral Source
-                    </h3>
-                    {stats.registrations_by_referral.length > 0 ? (
-                      stats.registrations_by_referral.map((item, idx) => (
-                        <div
-                          key={idx}
-                          className="flex items-center justify-between py-2 border-b border-gray-50"
-                        >
-                          <span className="text-sm">{item.source}</span>
-                          <span className="text-sm text-ink-light">
-                            {item.count}
-                          </span>
-                        </div>
-                      ))
-                    ) : (
-                      <p className="text-sm text-ink-light">No data</p>
-                    )}
-                  </div>
-                )}
-
-                {/* Queue depths */}
-                {stats.queue_depths && (
-                  <div className="mb-6">
-                    <h3 className="text-sm font-semibold text-ink mb-3">
-                      Queue Depths
-                    </h3>
-                    {Object.keys(stats.queue_depths).length > 0 ? (
-                      Object.entries(stats.queue_depths).map(([stationName, count], idx) => (
-                        <div
-                          key={idx}
-                          className="flex items-center justify-between py-2 border-b border-gray-50 text-sm"
-                        >
-                          <span>{stationName}</span>
-                          <span className="text-ink-light">{count}</span>
-                        </div>
-                      ))
-                    ) : (
-                      <p className="text-sm text-ink-light">No queue data</p>
-                    )}
-                  </div>
-                )}
-
-                {/* Export button */}
-                <button
-                  onClick={handleExport}
-                  className="inline-flex items-center gap-2 px-4 py-2 bg-teal text-white rounded-lg text-sm font-medium hover:bg-teal-mid"
-                >
-                  ↓ Export Guest Data (CSV)
-                </button>
-              </div>
-            ) : null}
-          </div>
-        )}
-      </div>
-
       {/* Guest Management Panel */}
       <div className="bg-white rounded-xl shadow-sm border border-gray-100 p-6 mb-6">
         <button
@@ -489,16 +372,13 @@ export default function AdminDashboard() {
             </div>
 
             {/* Guest list */}
-            <div className="space-y-2">
+            <div className="space-y-0">
               {guests.length > 0 ? (
                 guests.map((guest) => (
-                  <div
-                    key={guest.id}
-                    className="border border-gray-100 rounded-lg p-4 space-y-2"
-                  >
+                  <div key={guest.id}>
                     {editingGuestId === guest.id ? (
                       // Edit mode
-                      <div className="space-y-3">
+                      <div className="py-2 border-b border-gray-100 space-y-3">
                         <input
                           type="text"
                           placeholder="First Name"
@@ -563,24 +443,12 @@ export default function AdminDashboard() {
                         </div>
                       </div>
                     ) : (
-                      // View mode
-                      <div>
-                        <p className="font-medium text-sm">
+                      // View mode — compact single-line row
+                      <div className="flex items-center justify-between py-2 border-b border-gray-100">
+                        <span className="text-sm font-medium">
                           {guest.first_name} {guest.last_name}
-                        </p>
-                        <p className="text-xs text-ink-light">{guest.email}</p>
-                        {guest.phone && (
-                          <p className="text-xs text-ink-light">{guest.phone}</p>
-                        )}
-                        <div className="flex gap-2 mt-2 text-xs text-ink-light">
-                          <span>{guest.interests_count} interests</span>
-                          <span>•</span>
-                          <span>
-                            {guest.demos_completed}/
-                            {guest.demos_pending + guest.demos_completed} demos
-                          </span>
-                        </div>
-                        <div className="flex gap-2 mt-3">
+                        </span>
+                        <div className="flex items-center gap-2 relative">
                           <button
                             onClick={() => handleEditGuest(guest)}
                             className="text-teal text-sm font-medium hover:text-teal-mid"
@@ -589,25 +457,39 @@ export default function AdminDashboard() {
                           </button>
                           <button
                             onClick={() => {
-                              // Would show dropdown to select station
-                              if (stations.length > 0) {
-                                const availableStations = stations.filter(
-                                  (s) =>
-                                    !guest.queued_stations ||
-                                    !guest.queued_stations.includes(s.id)
-                                );
-                                if (availableStations.length > 0) {
-                                  handleAddGuestToQueue(
-                                    guest.id,
-                                    availableStations[0].id
-                                  );
-                                }
-                              }
+                              setEditingGuestId(null);
+                              setQueueDropdownGuestId(
+                                queueDropdownGuestId === guest.id ? null : guest.id
+                              );
                             }}
                             className="text-teal text-sm font-medium hover:text-teal-mid"
                           >
                             Add to Queue
                           </button>
+                          {queueDropdownGuestId === guest.id && (() => {
+                            const availableStations = stations.filter(
+                              (s) => s.is_active && !guest.queued_station_ids?.includes(s.id)
+                            );
+                            return (
+                              <div className="absolute right-0 mt-1 bg-white border border-gray-200 rounded-lg shadow-lg z-10 min-w-[200px] top-full">
+                                {availableStations.length > 0 ? (
+                                  availableStations.map((station) => (
+                                    <div
+                                      key={station.id}
+                                      onClick={() => handleAddGuestToQueue(guest.id, station.id)}
+                                      className="px-4 py-2 text-sm hover:bg-gray-50 cursor-pointer"
+                                    >
+                                      {station.name}
+                                    </div>
+                                  ))
+                                ) : (
+                                  <div className="px-4 py-2 text-sm text-ink-light">
+                                    Already in all queues
+                                  </div>
+                                )}
+                              </div>
+                            );
+                          })()}
                         </div>
                       </div>
                     )}
@@ -619,6 +501,129 @@ export default function AdminDashboard() {
                 </p>
               )}
             </div>
+          </div>
+        )}
+      </div>
+
+      {/* Stats Panel */}
+      <div className="bg-white rounded-xl shadow-sm border border-gray-100 p-6 mb-6">
+        <button
+          onClick={() => togglePanel('stats')}
+          className="w-full flex items-center justify-between"
+        >
+          <h2 className="text-lg font-semibold text-ink">Stats</h2>
+          <span>{expandedPanels.stats ? '▼' : '▶'}</span>
+        </button>
+
+        {expandedPanels.stats && (
+          <div className="mt-4">
+            {statsLoading ? (
+              <LoadingSpinner />
+            ) : stats ? (
+              <div>
+                {/* Hero numbers */}
+                <div className="grid grid-cols-2 gap-4 mb-6">
+                  <div className="bg-gray-50 rounded-xl p-4 text-center">
+                    <div className="text-4xl font-bold text-teal">
+                      {stats.total_registrations || 0}
+                    </div>
+                    <div className="text-sm text-ink-light">Total Guests</div>
+                  </div>
+                  <div className="bg-gray-50 rounded-xl p-4 text-center">
+                    <div className="text-4xl font-bold text-teal">
+                      {stats.total_demos_completed || 0}
+                    </div>
+                    <div className="text-sm text-ink-light">Demos Completed</div>
+                  </div>
+                </div>
+
+                {/* Interest breakdowns */}
+                {stats.registrations_by_interest && (
+                  <div className="mb-6">
+                    <h3 className="text-sm font-semibold text-ink mb-3">
+                      Registrations by Interest
+                    </h3>
+                    {Object.keys(stats.registrations_by_interest).length > 0 ? (
+                      Object.entries(stats.registrations_by_interest).map(([label, count], idx) => (
+                        <div
+                          key={idx}
+                          className="flex items-center justify-between py-2 border-b border-gray-50"
+                        >
+                          <span className="text-sm">{label}</span>
+                          <div className="flex items-center gap-2">
+                            <div className="h-2 w-24 bg-teal/20 rounded overflow-hidden">
+                              <div
+                                className="h-full bg-teal"
+                                style={{
+                                  width: `${
+                                    (count /
+                                      Math.max(
+                                        ...Object.values(stats.registrations_by_interest)
+                                      )) *
+                                    100
+                                  }%`,
+                                }}
+                              />
+                            </div>
+                            <span className="text-sm text-ink-light w-8">
+                              {count}
+                            </span>
+                          </div>
+                        </div>
+                      ))
+                    ) : (
+                      <p className="text-sm text-ink-light">No data</p>
+                    )}
+                  </div>
+                )}
+
+                {/* Referral source breakdowns */}
+                {stats.registrations_by_referral && (
+                  <div className="mb-6">
+                    <h3 className="text-sm font-semibold text-ink mb-3">
+                      Registrations by Referral Source
+                    </h3>
+                    {Object.keys(stats.registrations_by_referral).length > 0 ? (
+                      Object.entries(stats.registrations_by_referral).map(([source, count], idx) => (
+                        <div
+                          key={idx}
+                          className="flex items-center justify-between py-2 border-b border-gray-50"
+                        >
+                          <span className="text-sm">{source}</span>
+                          <span className="text-sm text-ink-light">
+                            {count}
+                          </span>
+                        </div>
+                      ))
+                    ) : (
+                      <p className="text-sm text-ink-light">No data</p>
+                    )}
+                  </div>
+                )}
+
+                {/* Queue depths */}
+                {stats.queue_depths && (
+                  <div className="mb-6">
+                    <h3 className="text-sm font-semibold text-ink mb-3">
+                      Queue Depths
+                    </h3>
+                    {Object.keys(stats.queue_depths).length > 0 ? (
+                      Object.entries(stats.queue_depths).map(([stationName, count], idx) => (
+                        <div
+                          key={idx}
+                          className="flex items-center justify-between py-2 border-b border-gray-50 text-sm"
+                        >
+                          <span>{stationName}</span>
+                          <span className="text-ink-light">{count}</span>
+                        </div>
+                      ))
+                    ) : (
+                      <p className="text-sm text-ink-light">No queue data</p>
+                    )}
+                  </div>
+                )}
+              </div>
+            ) : null}
           </div>
         )}
       </div>
@@ -1064,6 +1069,16 @@ export default function AdminDashboard() {
             </div>
           </div>
         )}
+      </div>
+
+      {/* Export -- bottom of page */}
+      <div className="mt-6 text-center">
+        <button
+          onClick={handleExport}
+          className="inline-flex items-center gap-2 px-4 py-2 bg-teal text-white rounded-lg text-sm font-medium hover:bg-teal-mid"
+        >
+          ↓ Export Guest Data (CSV)
+        </button>
       </div>
 
       {/* Confirm Dialog */}

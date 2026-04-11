@@ -233,16 +233,19 @@ def register_guest(data, db):
                         (guest_id, station['id'], 'WAITING', position)
                     )
 
-                    # Calculate estimated wait
-                    waiting_count = db.execute(
-                        "SELECT COUNT(*) as cnt FROM queue_entries WHERE station_id = ? AND status = 'WAITING'",
-                        (station['id'],)
+                    # Calculate position_in_queue: how many WAITING entries at this station
+                    # have a lower position than this guest's entry
+                    ahead_count = db.execute(
+                        "SELECT COUNT(*) as cnt FROM queue_entries WHERE station_id = ? AND status = 'WAITING' AND position < ?",
+                        (station['id'], position)
                     ).fetchone()['cnt']
-                    estimated_wait = (waiting_count - 1) * station['estimated_demo_minutes']
+                    position_in_queue = ahead_count + 1
+
+                    estimated_wait = (position_in_queue - 1) * station['estimated_demo_minutes']
 
                     queue_entries.append({
                         'station_name': station['name'],
-                        'position': position,
+                        'position_in_queue': position_in_queue,
                         'estimated_wait_minutes': estimated_wait
                     })
 

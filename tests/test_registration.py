@@ -189,9 +189,9 @@ def test_register_position_sequential(client):
         guests.append(response.get_json())
 
     # Verify positions
-    assert guests[0]['queue_entries'][0]['position'] == 1
-    assert guests[1]['queue_entries'][0]['position'] == 2
-    assert guests[2]['queue_entries'][0]['position'] == 3
+    assert guests[0]['queue_entries'][0]['position_in_queue'] == 1
+    assert guests[1]['queue_entries'][0]['position_in_queue'] == 2
+    assert guests[2]['queue_entries'][0]['position_in_queue'] == 3
 
 
 def test_register_inactive_station_no_queue(client):
