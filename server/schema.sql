@@ -8,6 +8,8 @@ CREATE TABLE IF NOT EXISTS guests (
     phone TEXT,
     email_consent BOOLEAN NOT NULL DEFAULT 0,
     referral_source TEXT,
+    is_existing_client INTEGER NOT NULL DEFAULT 0,
+    brought_friend INTEGER NOT NULL DEFAULT 0,
     registered_at DATETIME NOT NULL DEFAULT (datetime('now'))
 );
 

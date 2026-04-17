@@ -1,5 +1,6 @@
 import { Routes, Route, Navigate } from 'react-router-dom';
 import Registration from './pages/Registration';
+import Confirmation from './pages/Confirmation';
 import QueueBoard from './pages/QueueBoard';
 import AdminDashboard from './pages/AdminDashboard';
 import PinGate from './components/PinGate';
@@ -10,6 +11,7 @@ export default function App() {
     <Routes>
       {/* Public: Guest registration */}
       <Route path="/" element={<Registration />} />
+      <Route path="/confirmation" element={<Confirmation />} />
 
       {/* Admin: PIN-protected */}
       <Route path="/admin" element={<PinGate><AdminLayout /></PinGate>}>

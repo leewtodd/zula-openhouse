@@ -11,6 +11,8 @@ def test_register_success(client):
         'email': 'jane@example.com',
         'phone': '2565551234',
         'email_consent': True,
+        'is_existing_client': False,
+        'brought_friend': False,
         'referral_source': 'Social Media',
         'interest_ids': [1, 2, 3]  # 1=Interest A (demo), 2=Interest B (demo), 3=Interest C (no demo)
     }
@@ -34,7 +36,9 @@ def test_register_no_interests(client):
         'first_name': 'John',
         'last_name': 'Doe',
         'email': 'john@example.com',
-        'email_consent': True
+        'email_consent': True,
+        'is_existing_client': False,
+        'brought_friend': False
     }
 
     response = client.post('/api/register', json=payload)
@@ -51,7 +55,9 @@ def test_register_duplicate_email(client):
         'first_name': 'Alice',
         'last_name': 'Green',
         'email': 'alice@example.com',
-        'email_consent': True
+        'email_consent': True,
+        'is_existing_client': False,
+        'brought_friend': False
     }
 
     # First registration
@@ -182,6 +188,8 @@ def test_register_position_sequential(client):
             'last_name': f'Last{i}',
             'email': f'guest{i}@example.com',
             'email_consent': True,
+            'is_existing_client': False,
+            'brought_friend': False,
             'interest_ids': [1]  # Interest A at Station Alpha
         }
         response = client.post('/api/register', json=payload)
@@ -201,6 +209,8 @@ def test_register_inactive_station_no_queue(client):
         'last_name': 'Smith',
         'email': 'john@example.com',
         'email_consent': True,
+        'is_existing_client': False,
+        'brought_friend': False,
         'interest_ids': [3]  # Interest C: no station
     }
 
@@ -231,6 +241,149 @@ def test_interests_endpoint(client):
     assert interest_c['has_demo'] is False
 
 
+def test_register_with_brought_friend_true_stores_1(client):
+    """brought_friend: true persists brought_friend = 1 in DB."""
+    resp = client.post('/api/register', json={
+        'first_name': 'Friend',
+        'last_name': 'Bringer',
+        'email': 'friend_bringer@example.com',
+        'email_consent': True,
+        'is_existing_client': False,
+        'brought_friend': True,
+        'referral_source': 'Social Media',
+        'interest_ids': []
+    })
+    assert resp.status_code == 201
+
+    from server.db import get_db
+    db = get_db()
+    guest = db.execute(
+        "SELECT brought_friend FROM guests WHERE email = ?",
+        ('friend_bringer@example.com',)
+    ).fetchone()
+    assert guest['brought_friend'] == 1
+
+
+def test_register_existing_client_nulls_referral_source(client):
+    """is_existing_client: true causes referral_source to be stored as NULL even if sent."""
+    resp = client.post('/api/register', json={
+        'first_name': 'Existing',
+        'last_name': 'Client',
+        'email': 'existing_client@example.com',
+        'email_consent': True,
+        'is_existing_client': True,
+        'brought_friend': False,
+        'referral_source': 'Social Media',  # should be ignored
+        'interest_ids': []
+    })
+    assert resp.status_code == 201
+
+    from server.db import get_db
+    db = get_db()
+    guest = db.execute(
+        "SELECT is_existing_client, referral_source FROM guests WHERE email = ?",
+        ('existing_client@example.com',)
+    ).fetchone()
+    assert guest['is_existing_client'] == 1
+    assert guest['referral_source'] is None
+
+
+def test_register_missing_is_existing_client_returns_422(client):
+    """Omit is_existing_client — should be 422."""
+    resp = client.post('/api/register', json={
+        'first_name': 'Missing',
+        'last_name': 'Existing',
+        'email': 'missing_existing@example.com',
+        'email_consent': True,
+        'brought_friend': False,
+        'interest_ids': []
+    })
+    assert resp.status_code == 422
+    data = resp.get_json()
+    assert 'is_existing_client' in data['error'].get('details', {})
+
+
+def test_register_missing_brought_friend_returns_422(client):
+    """Omit brought_friend — should be 422."""
+    resp = client.post('/api/register', json={
+        'first_name': 'Missing',
+        'last_name': 'Friend',
+        'email': 'missing_friend@example.com',
+        'email_consent': True,
+        'is_existing_client': False,
+        'interest_ids': []
+    })
+    assert resp.status_code == 422
+    data = resp.get_json()
+    assert 'brought_friend' in data['error'].get('details', {})
+
+
+def test_register_rejects_im_a_zula_client_referral_source(client):
+    """The legacy referral_source 'I'm a Zula Client' is no longer accepted."""
+    resp = client.post('/api/register', json={
+        'first_name': 'Legacy',
+        'last_name': 'Client',
+        'email': 'legacy_client@example.com',
+        'email_consent': True,
+        'is_existing_client': False,
+        'brought_friend': False,
+        'referral_source': "I'm a Zula Client",
+        'interest_ids': []
+    })
+    assert resp.status_code == 422
+
+
+def test_backfill_sets_is_existing_client_for_existing_zula_clients(app):
+    """Simulate legacy guest row and verify backfill sets is_existing_client = 1."""
+    from server.db import get_db, _apply_migrations
+    with app.app_context():
+        db = get_db()
+        # Insert a legacy guest with the pre-migration referral_source value
+        db.execute(
+            """INSERT INTO guests (first_name, last_name, email, email_consent, referral_source, is_existing_client)
+               VALUES (?, ?, ?, ?, ?, ?)""",
+            ('Legacy', 'Guest', 'legacy@example.com', 1, "I'm a Zula Client", 0)
+        )
+        db.commit()
+        # Run migrations (idempotent)
+        _apply_migrations(db)
+        row = db.execute(
+            "SELECT is_existing_client FROM guests WHERE email = ?",
+            ('legacy@example.com',)
+        ).fetchone()
+        assert row['is_existing_client'] == 1
+
+
+def test_register_response_includes_queue_positions_for_demo_interests(client):
+    """Register with a demo-backed interest — response includes queue_entries
+    with station_name, position_in_queue, and estimated_wait_minutes.
+    This is the contract consumed by the Confirmation screen."""
+    resp = client.post('/api/register', json={
+        'first_name': 'Queue',
+        'last_name': 'Test',
+        'email': 'queue_test@example.com',
+        'email_consent': True,
+        'is_existing_client': False,
+        'brought_friend': False,
+        'referral_source': 'Google',
+        'interest_ids': [1]  # Interest A at Station Alpha (has demo)
+    })
+    assert resp.status_code == 201
+    data = resp.get_json()
+    assert 'queue_entries' in data
+    assert isinstance(data['queue_entries'], list)
+    assert len(data['queue_entries']) == 1
+
+    entry = data['queue_entries'][0]
+    assert 'station_name' in entry
+    assert 'position_in_queue' in entry
+    assert 'estimated_wait_minutes' in entry
+    assert entry['position_in_queue'] >= 1
+
+    # Confirmation screen also needs guest.first_name for the headline
+    assert data['guest']['first_name'] == 'Queue'
+
+
 def test_queue_status_endpoint(client):
     """Register guest, then GET /api/queue/status/<id> — verify response."""
     # Register a guest
@@ -239,6 +392,8 @@ def test_queue_status_endpoint(client):
         'last_name': 'Johnson',
         'email': 'bob@example.com',
         'email_consent': True,
+        'is_existing_client': False,
+        'brought_friend': False,
         'interest_ids': [1, 2]  # Both have demos
     }
 

@@ -1,14 +1,15 @@
-import { useState, useEffect } from 'react';
+import { useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { api } from '../api';
 import { useToast } from '../context/ToastContext';
 import LoadingSpinner from '../components/LoadingSpinner';
+import YesNoToggle from '../components/YesNoToggle';
 
 const referralOptions = [
   'Friend/Family',
   'Social Media',
   'Google',
   'Drove By',
-  "I'm a Zula Client",
   'Other',
 ];
 
@@ -22,13 +23,14 @@ export default function Registration() {
     referral_source: '',
     email_consent: false,
   });
+  const [isExistingClient, setIsExistingClient] = useState(null);
+  const [broughtFriend, setBroughtFriend] = useState(null);
   const [selectedInterests, setSelectedInterests] = useState([]);
   const [interests, setInterests] = useState([]);
-  const [registrationResult, setRegistrationResult] = useState(null);
-  const [queueStatus, setQueueStatus] = useState(null);
   const [errors, setErrors] = useState({});
   const [submitting, setSubmitting] = useState(false);
   const { showToast } = useToast();
+  const navigate = useNavigate();
 
   // Load interests when moving to step 2
   const loadInterests = async () => {
@@ -70,6 +72,12 @@ export default function Registration() {
     if (!formData.email_consent) {
       newErrors.email_consent = 'Please agree to continue.';
     }
+    if (isExistingClient === null) {
+      newErrors.is_existing_client = 'Please answer this question.';
+    }
+    if (broughtFriend === null) {
+      newErrors.brought_friend = 'Please answer this question.';
+    }
 
     setErrors(newErrors);
     return Object.keys(newErrors).length === 0;
@@ -89,13 +97,16 @@ export default function Registration() {
     setSubmitting(true);
     const payload = {
       ...formData,
+      is_existing_client: isExistingClient,
+      brought_friend: broughtFriend,
+      // If existing client, do not send a referral_source
+      referral_source: isExistingClient ? null : formData.referral_source || null,
       interest_ids: selectedInterests,
     };
 
     try {
       const result = await api.post('/api/register', payload);
-      setRegistrationResult(result);
-      setStep('confirmation');
+      navigate('/confirmation', { state: { guest: result } });
     } catch (err) {
       if (err.status === 409 && err.code === 'DUPLICATE_EMAIL') {
         showToast(
@@ -119,24 +130,6 @@ export default function Registration() {
       setSubmitting(false);
     }
   };
-
-  // Polling for queue status
-  useEffect(() => {
-    if (step !== 'confirmation' || !registrationResult?.guest?.id) return;
-
-    const pollInterval = setInterval(async () => {
-      try {
-        const status = await api.get(
-          `/api/queue/status/${registrationResult.guest.id}`
-        );
-        setQueueStatus(status);
-      } catch {
-        // Silently ignore errors during polling
-      }
-    }, 15000);
-
-    return () => clearInterval(pollInterval);
-  }, [step, registrationResult]);
 
   // Step 1: Contact Info
   if (step === 'contact') {
@@ -245,25 +238,56 @@ export default function Registration() {
                 )}
               </div>
 
-              {/* Referral Source */}
+              {/* Existing Zula Client Toggle */}
               <div>
-                <label className="block text-sm font-medium text-ink mb-2">
-                  How did you hear about us?
-                </label>
-                <select
-                  value={formData.referral_source}
-                  onChange={(e) =>
-                    setFormData({ ...formData, referral_source: e.target.value })
-                  }
-                  className="w-full px-4 py-3 border border-ivory-dark rounded-lg focus:border-teal focus:ring-1 focus:ring-teal outline-none text-base bg-white"
-                >
-                  <option value="">Select one...</option>
-                  {referralOptions.map((option) => (
-                    <option key={option} value={option}>
-                      {option}
-                    </option>
-                  ))}
-                </select>
+                <YesNoToggle
+                  label="Are you a current Zula client?"
+                  value={isExistingClient}
+                  onChange={setIsExistingClient}
+                />
+                {errors.is_existing_client && (
+                  <p className="text-sm text-red-600 mt-1">
+                    {errors.is_existing_client}
+                  </p>
+                )}
+              </div>
+
+              {/* Referral Source — only shown for non-clients */}
+              {isExistingClient === false && (
+                <div>
+                  <label className="block text-sm font-medium text-ink mb-2">
+                    How did you hear about us?
+                  </label>
+                  <select
+                    value={formData.referral_source}
+                    onChange={(e) =>
+                      setFormData({ ...formData, referral_source: e.target.value })
+                    }
+                    className="w-full px-4 py-3 border border-ivory-dark rounded-lg focus:border-teal focus:ring-1 focus:ring-teal outline-none text-base bg-white"
+                  >
+                    <option value="">Select one...</option>
+                    {referralOptions.map((option) => (
+                      <option key={option} value={option}>
+                        {option}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              )}
+
+              {/* Brought a Friend Toggle */}
+              <div>
+                <YesNoToggle
+                  label="Did you bring a friend?"
+                  value={broughtFriend}
+                  onChange={setBroughtFriend}
+                  helperText="You'll get 3 raffle entries instead of 1 if you brought a friend."
+                />
+                {errors.brought_friend && (
+                  <p className="text-sm text-red-600 mt-1">
+                    {errors.brought_friend}
+                  </p>
+                )}
               </div>
 
               {/* Consent Checkbox */}
@@ -296,7 +320,9 @@ export default function Registration() {
                 !formData.first_name.trim() ||
                 !formData.last_name.trim() ||
                 !formData.email.trim() ||
-                !formData.email_consent
+                !formData.email_consent ||
+                isExistingClient === null ||
+                broughtFriend === null
               }
               className="w-full mt-8 py-3.5 bg-teal text-white font-medium rounded-lg text-base hover:bg-teal-mid transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
             >
@@ -379,86 +405,6 @@ export default function Registration() {
               {submitting && <LoadingSpinner size="sm" />}
               I'm All Set!
             </button>
-          </div>
-        </div>
-      </div>
-    );
-  }
-
-  // Step 3: Confirmation
-  if (step === 'confirmation' && registrationResult) {
-    const displayStatus = queueStatus || registrationResult;
-    const queueEntries = displayStatus.queue_entries || [];
-
-    return (
-      <div className="min-h-screen bg-ivory flex items-center justify-center p-4">
-        <div className="w-full max-w-[480px]">
-          <div className="text-center py-8 md:py-12">
-            {/* Success Icon */}
-            <svg
-              className="w-16 h-16 mx-auto mb-4 text-teal"
-              fill="currentColor"
-              viewBox="0 0 20 20"
-            >
-              <path
-                fillRule="evenodd"
-                d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z"
-                clipRule="evenodd"
-              />
-            </svg>
-
-            {/* Heading */}
-            <h2 className="text-2xl font-semibold text-ink mb-2">
-              You're in, {registrationResult.guest.first_name}!
-            </h2>
-            <p className="text-sm text-ink-light mb-8">
-              You're entered to win! Here's where you stand:
-            </p>
-
-            {/* Queue Cards */}
-            <div className="space-y-3 mb-8">
-              {queueEntries.length > 0 ? (
-                queueEntries.map((entry, idx) => (
-                  <div
-                    key={idx}
-                    className={`bg-white rounded-xl p-4 shadow-sm border-l-4 ${
-                      entry.status === 'ON_HOLD'
-                        ? 'border-amber-400'
-                        : 'border-teal'
-                    }`}
-                  >
-                    <p className="text-base font-semibold text-ink">
-                      {entry.station_name}
-                    </p>
-                    <p className="text-sm text-teal font-medium">
-                      You're #{entry.position_in_queue} in line
-                    </p>
-                    <p className="text-xs text-ink-light">
-                      ~{entry.estimated_wait_minutes} min estimated wait
-                    </p>
-                    {entry.status === 'ON_HOLD' && (
-                      <p className="text-xs text-amber-700 mt-1 italic">
-                        On hold — you're demoing at another station
-                      </p>
-                    )}
-                    {entry.status === 'CALLED' && (
-                      <p className="text-xs text-teal font-medium mt-1 animate-pulse">
-                        You've been called! Head to {entry.station_name}!
-                      </p>
-                    )}
-                  </div>
-                ))
-              ) : (
-                <p className="text-base text-ink-light italic py-8">
-                  Explore the spa and enjoy the event! We'll be in touch.
-                </p>
-              )}
-            </div>
-
-            {/* Raffle note */}
-            <p className="text-sm text-teal text-center">
-              🎉 You're entered in the raffle!
-            </p>
           </div>
         </div>
       </div>

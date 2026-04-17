@@ -34,6 +34,8 @@ export default function AdminDashboard() {
     phone: '',
     referral_source: '',
     email_consent: false,
+    is_existing_client: false,
+    brought_friend: false,
   });
   const [selectedInterestsForReg, setSelectedInterestsForReg] = useState([]);
 
@@ -171,6 +173,8 @@ export default function AdminDashboard() {
       last_name: guest.last_name,
       email: guest.email,
       phone: guest.phone || '',
+      is_existing_client: !!guest.is_existing_client,
+      brought_friend: !!guest.brought_friend,
     });
   };
 
@@ -226,6 +230,8 @@ export default function AdminDashboard() {
         phone: '',
         referral_source: '',
         email_consent: false,
+        is_existing_client: false,
+        brought_friend: false,
       });
       setSelectedInterestsForReg([]);
       loadGuests(guestSearch);
@@ -427,6 +433,34 @@ export default function AdminDashboard() {
                           }
                           className="w-full px-3 py-2 border border-gray-200 rounded text-sm"
                         />
+                        <label className="flex items-center gap-2 text-sm text-ink">
+                          <input
+                            type="checkbox"
+                            checked={!!editGuestData.is_existing_client}
+                            onChange={(e) =>
+                              setEditGuestData({
+                                ...editGuestData,
+                                is_existing_client: e.target.checked,
+                              })
+                            }
+                            className="w-4 h-4 rounded"
+                          />
+                          Existing Zula client
+                        </label>
+                        <label className="flex items-center gap-2 text-sm text-ink">
+                          <input
+                            type="checkbox"
+                            checked={!!editGuestData.brought_friend}
+                            onChange={(e) =>
+                              setEditGuestData({
+                                ...editGuestData,
+                                brought_friend: e.target.checked,
+                              })
+                            }
+                            className="w-4 h-4 rounded"
+                          />
+                          Brought a friend
+                        </label>
                         <div className="flex gap-2">
                           <button
                             onClick={handleSaveGuest}
@@ -1160,6 +1194,35 @@ export default function AdminDashboard() {
                 }
                 className="w-full px-4 py-2.5 border border-gray-200 rounded-lg text-sm"
               />
+
+              <label className="flex items-center gap-2 text-sm text-ink">
+                <input
+                  type="checkbox"
+                  checked={!!registrationFormData.is_existing_client}
+                  onChange={(e) =>
+                    setRegistrationFormData({
+                      ...registrationFormData,
+                      is_existing_client: e.target.checked,
+                    })
+                  }
+                  className="w-4 h-4 rounded"
+                />
+                Existing Zula client
+              </label>
+              <label className="flex items-center gap-2 text-sm text-ink">
+                <input
+                  type="checkbox"
+                  checked={!!registrationFormData.brought_friend}
+                  onChange={(e) =>
+                    setRegistrationFormData({
+                      ...registrationFormData,
+                      brought_friend: e.target.checked,
+                    })
+                  }
+                  className="w-4 h-4 rounded"
+                />
+                Brought a friend
+              </label>
 
               <p className="text-sm font-medium text-ink mt-4">Interests</p>
               <div className="grid grid-cols-2 gap-2">

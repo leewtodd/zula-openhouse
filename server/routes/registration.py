@@ -11,7 +11,6 @@ REFERRAL_SOURCES = [
     "Social Media",
     "Google",
     "Drove By",
-    "I'm a Zula Client",
     "Other"
 ]
 
@@ -73,6 +72,13 @@ def validate_email_consent(email_consent):
     return None
 
 
+def validate_required_bool(value, field_name):
+    """Field must be explicitly True or False."""
+    if value is True or value is False:
+        return None
+    return f"{field_name} is required and must be true or false."
+
+
 def validate_referral_source(referral_source):
     """Validate referral source if provided."""
     if not referral_source:
@@ -119,6 +125,8 @@ def register_guest(data, db):
     phone = data.get('phone', '').strip() if data.get('phone') else None
     email_consent = data.get('email_consent')
     referral_source = data.get('referral_source')
+    is_existing_client = data.get('is_existing_client')
+    brought_friend = data.get('brought_friend')
     interest_ids = data.get('interest_ids', [])
 
     # Validate first_name
@@ -147,7 +155,21 @@ def register_guest(data, db):
     if err:
         errors['email_consent'] = err
 
-    # Validate referral_source
+    # Validate is_existing_client (required boolean)
+    err = validate_required_bool(is_existing_client, 'is_existing_client')
+    if err:
+        errors['is_existing_client'] = err
+
+    # Validate brought_friend (required boolean)
+    err = validate_required_bool(brought_friend, 'brought_friend')
+    if err:
+        errors['brought_friend'] = err
+
+    # If existing client, referral_source is stored as NULL regardless of input
+    if is_existing_client is True:
+        referral_source = None
+
+    # Validate referral_source only when not an existing client
     if referral_source:
         err = validate_referral_source(referral_source)
         if err:
@@ -180,9 +202,11 @@ def register_guest(data, db):
             phone_clean = re.sub(r'\D', '', phone)
 
         cursor = db.execute(
-            """INSERT INTO guests (first_name, last_name, email, phone, email_consent, referral_source)
-               VALUES (?, ?, ?, ?, ?, ?)""",
-            (first_name, last_name, email, phone_clean, 1 if email_consent else 0, referral_source)
+            """INSERT INTO guests (first_name, last_name, email, phone, email_consent, referral_source,
+                                   is_existing_client, brought_friend)
+               VALUES (?, ?, ?, ?, ?, ?, ?, ?)""",
+            (first_name, last_name, email, phone_clean, 1 if email_consent else 0, referral_source,
+             1 if is_existing_client else 0, 1 if brought_friend else 0)
         )
         guest_id = cursor.lastrowid
 
