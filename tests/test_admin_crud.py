@@ -77,6 +77,8 @@ def test_delete_station_with_queue(client, admin_headers):
         'last_name': 'Guest',
         'email': 'test@test.com',
         'email_consent': True,
+        'is_existing_client': False,
+        'brought_friend': False,
         'interest_ids': [1]  # Interest A at Station Alpha
     }
     client.post('/api/register', json=reg_payload)
@@ -159,6 +161,8 @@ def test_delete_interest_with_selections(client, admin_headers):
         'last_name': 'Guest',
         'email': 'test@test.com',
         'email_consent': True,
+        'is_existing_client': False,
+        'brought_friend': False,
         'interest_ids': [1]  # Interest A
     }
     client.post('/api/register', json=reg_payload)
@@ -178,7 +182,9 @@ def test_list_guests(client, admin_headers):
         'first_name': 'Alice',
         'last_name': 'Wonderland',
         'email': 'alice@test.com',
-        'email_consent': True
+        'email_consent': True,
+        'is_existing_client': False,
+        'brought_friend': False
     }
     client.post('/api/register', json=reg_payload)
 
@@ -197,7 +203,9 @@ def test_list_guests_with_search(client, admin_headers):
         'first_name': 'Charlie',
         'last_name': 'Brown',
         'email': 'charlie@test.com',
-        'email_consent': True
+        'email_consent': True,
+        'is_existing_client': False,
+        'brought_friend': False
     }
     client.post('/api/register', json=reg_payload)
 
@@ -216,7 +224,9 @@ def test_create_guest_admin(client, admin_headers):
         'first_name': 'Admin',
         'last_name': 'Registered',
         'email': 'admin.reg@test.com',
-        'email_consent': True
+        'email_consent': True,
+        'is_existing_client': False,
+        'brought_friend': False
     }
 
     response = client.post('/api/admin/guests', json=payload, headers=admin_headers)
@@ -233,7 +243,9 @@ def test_update_guest(client, admin_headers):
         'first_name': 'Original',
         'last_name': 'Name',
         'email': 'original@test.com',
-        'email_consent': True
+        'email_consent': True,
+        'is_existing_client': False,
+        'brought_friend': False
     }
     response = client.post('/api/register', json=reg_payload)
     guest_id = response.get_json()['guest']['id']
@@ -254,11 +266,13 @@ def test_update_guest_email_uniqueness(client, admin_headers):
     # Register two guests
     client.post('/api/register', json={
         'first_name': 'Guest', 'last_name': 'One',
-        'email': 'guest1@test.com', 'email_consent': True
+        'email': 'guest1@test.com', 'email_consent': True,
+        'is_existing_client': False, 'brought_friend': False
     })
     response = client.post('/api/register', json={
         'first_name': 'Guest', 'last_name': 'Two',
-        'email': 'guest2@test.com', 'email_consent': True
+        'email': 'guest2@test.com', 'email_consent': True,
+        'is_existing_client': False, 'brought_friend': False
     })
     guest2_id = response.get_json()['guest']['id']
 
@@ -275,7 +289,9 @@ def test_add_guest_to_queue(client, admin_headers):
         'first_name': 'Queue',
         'last_name': 'Guest',
         'email': 'queue@test.com',
-        'email_consent': True
+        'email_consent': True,
+        'is_existing_client': False,
+        'brought_friend': False
     }
     response = client.post('/api/register', json=reg_payload)
     guest_id = response.get_json()['guest']['id']
@@ -297,6 +313,8 @@ def test_add_guest_to_queue_already_queued(client, admin_headers):
         'last_name': 'Queued',
         'email': 'already@test.com',
         'email_consent': True,
+        'is_existing_client': False,
+        'brought_friend': False,
         'interest_ids': [2]  # Interest B at Station Beta
     }
     response = client.post('/api/register', json=reg_payload)
@@ -330,6 +348,7 @@ def test_stats_endpoint(client, admin_headers):
     client.post('/api/register', json={
         'first_name': 'Stats', 'last_name': 'Guest',
         'email': 'stats@test.com', 'email_consent': True,
+        'is_existing_client': False, 'brought_friend': False,
         'interest_ids': [1], 'referral_source': 'Friend/Family'
     })
 
@@ -348,6 +367,7 @@ def test_export_endpoint(client, admin_headers):
     client.post('/api/register', json={
         'first_name': 'Export', 'last_name': 'Guest',
         'email': 'export@test.com', 'email_consent': True,
+        'is_existing_client': False, 'brought_friend': False,
         'interest_ids': [1]
     })
 

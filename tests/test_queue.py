@@ -9,6 +9,8 @@ def register_guest_at_station(client, email, interests):
         'last_name': 'TestGuest',
         'email': email,
         'email_consent': True,
+        'is_existing_client': False,
+        'brought_friend': False,
         'interest_ids': interests
     }
     response = client.post('/api/register', json=payload)

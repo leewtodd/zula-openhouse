@@ -33,10 +33,33 @@ def close_db(e=None):
         db.close()
 
 
+def _column_exists(conn, table, column):
+    """Check if a column exists on a table (SQLite)."""
+    cursor = conn.execute(f"PRAGMA table_info({table})")
+    return any(row[1] == column for row in cursor.fetchall())
+
+
+def _apply_migrations(conn):
+    """Idempotent schema migrations + backfill. Safe to run multiple times."""
+    if not _column_exists(conn, 'guests', 'is_existing_client'):
+        conn.execute("ALTER TABLE guests ADD COLUMN is_existing_client INTEGER NOT NULL DEFAULT 0")
+    if not _column_exists(conn, 'guests', 'brought_friend'):
+        conn.execute("ALTER TABLE guests ADD COLUMN brought_friend INTEGER NOT NULL DEFAULT 0")
+    # Backfill existing Zula clients based on legacy referral_source value
+    conn.execute("""
+        UPDATE guests
+        SET is_existing_client = 1
+        WHERE referral_source = 'I''m a Zula Client'
+          AND is_existing_client = 0
+    """)
+    conn.commit()
+
+
 def init_db():
-    """Initialize database schema from schema.sql."""
+    """Initialize database schema from schema.sql, then apply migrations."""
     db = get_db()
     schema_path = os.path.join(os.path.dirname(__file__), 'schema.sql')
     with open(schema_path, 'r') as f:
         db.executescript(f.read())
     db.commit()
+    _apply_migrations(db)

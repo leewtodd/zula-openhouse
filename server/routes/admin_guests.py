@@ -32,6 +32,7 @@ def list_guests():
 
     if search:
         query = """SELECT g.id, g.first_name, g.last_name, g.email, g.phone, g.referral_source, g.registered_at,
+                          g.is_existing_client, g.brought_friend,
                           (SELECT COUNT(*) FROM interest_selections WHERE guest_id = g.id) as interest_count,
                           (SELECT COUNT(*) FROM queue_entries WHERE guest_id = g.id AND status = 'COMPLETED') as demos_completed,
                           (SELECT COUNT(*) FROM queue_entries WHERE guest_id = g.id AND status IN ('WAITING', 'CALLED', 'IN_DEMO', 'ON_HOLD')) as demos_pending
@@ -42,6 +43,7 @@ def list_guests():
         guests = db.execute(query, (search_term, search_term, search_term)).fetchall()
     else:
         query = """SELECT g.id, g.first_name, g.last_name, g.email, g.phone, g.referral_source, g.registered_at,
+                          g.is_existing_client, g.brought_friend,
                           (SELECT COUNT(*) FROM interest_selections WHERE guest_id = g.id) as interest_count,
                           (SELECT COUNT(*) FROM queue_entries WHERE guest_id = g.id AND status = 'COMPLETED') as demos_completed,
                           (SELECT COUNT(*) FROM queue_entries WHERE guest_id = g.id AND status IN ('WAITING', 'CALLED', 'IN_DEMO', 'ON_HOLD')) as demos_pending
@@ -62,6 +64,8 @@ def list_guests():
             'email': guest['email'],
             'phone': guest['phone'],
             'referral_source': guest['referral_source'],
+            'is_existing_client': guest['is_existing_client'],
+            'brought_friend': guest['brought_friend'],
             'registered_at': guest['registered_at'],
             'interest_count': guest['interest_count'],
             'demos_completed': guest['demos_completed'],
@@ -155,6 +159,15 @@ def update_guest(guest_id):
         else:
             phone = None
 
+    # is_existing_client / brought_friend are optional for admin updates
+    is_existing_client = data.get('is_existing_client', None)
+    if is_existing_client is not None and is_existing_client is not True and is_existing_client is not False:
+        errors['is_existing_client'] = 'is_existing_client must be true or false.'
+
+    brought_friend = data.get('brought_friend', None)
+    if brought_friend is not None and brought_friend is not True and brought_friend is not False:
+        errors['brought_friend'] = 'brought_friend must be true or false.'
+
     if errors:
         return error_response('VALIDATION_ERROR', 'Validation failed.', 422, errors)
 
@@ -164,11 +177,27 @@ def update_guest(guest_id):
     update_email = email if email is not None else guest['email']
     update_phone = phone if (phone is not None or ('phone' in data and data['phone'] is None)) else guest['phone']
 
+    # is_existing_client / brought_friend: preserve prior value if not sent
+    update_existing_client = (
+        1 if is_existing_client else 0
+    ) if is_existing_client is not None else guest['is_existing_client']
+    update_brought_friend = (
+        1 if brought_friend else 0
+    ) if brought_friend is not None else guest['brought_friend']
+
+    # If setting is_existing_client = true, null out referral_source
+    if is_existing_client is True:
+        update_referral = None
+    else:
+        update_referral = guest['referral_source']
+
     try:
         db.execute(
-            """UPDATE guests SET first_name = ?, last_name = ?, email = ?, phone = ?
+            """UPDATE guests SET first_name = ?, last_name = ?, email = ?, phone = ?,
+                                 is_existing_client = ?, brought_friend = ?, referral_source = ?
                WHERE id = ?""",
-            (update_first, update_last, update_email, update_phone, guest_id)
+            (update_first, update_last, update_email, update_phone,
+             update_existing_client, update_brought_friend, update_referral, guest_id)
         )
         db.commit()
 
@@ -184,6 +213,8 @@ def update_guest(guest_id):
             'email': updated['email'],
             'phone': updated['phone'],
             'referral_source': updated['referral_source'],
+            'is_existing_client': updated['is_existing_client'],
+            'brought_friend': updated['brought_friend'],
             'registered_at': updated['registered_at']
         }), 200
     except Exception as e:

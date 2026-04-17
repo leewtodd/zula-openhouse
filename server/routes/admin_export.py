@@ -91,7 +91,8 @@ def export_csv():
     db = get_db()
 
     guests = db.execute(
-        """SELECT id, first_name, last_name, email, phone, email_consent, referral_source, registered_at
+        """SELECT id, first_name, last_name, email, phone, email_consent, referral_source,
+                  is_existing_client, brought_friend, registered_at
            FROM guests ORDER BY registered_at DESC"""
     ).fetchall()
 
@@ -101,6 +102,7 @@ def export_csv():
     # Write header
     writer.writerow([
         'first_name', 'last_name', 'email', 'phone', 'email_consent', 'referral_source',
+        'is_existing_client', 'brought_friend', 'raffle_entries',
         'registered_at', 'interests', 'demos_completed', 'demos_not_completed'
     ])
 
@@ -133,6 +135,8 @@ def export_csv():
         ).fetchall()
         demos_not_completed_str = ', '.join([row['name'] for row in demos_not_completed])
 
+        raffle_entries = 3 if guest['brought_friend'] else 1
+
         writer.writerow([
             guest['first_name'],
             guest['last_name'],
@@ -140,6 +144,9 @@ def export_csv():
             guest['phone'],
             '1' if guest['email_consent'] else '0',
             guest['referral_source'],
+            '1' if guest['is_existing_client'] else '0',
+            '1' if guest['brought_friend'] else '0',
+            raffle_entries,
             guest['registered_at'],
             interests_str,
             demos_completed_str,

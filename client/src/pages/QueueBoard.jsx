@@ -1,8 +1,9 @@
-import { useState, useEffect } from 'react';
+import { useState, useCallback } from 'react';
 import { api } from '../api';
 import { useToast } from '../context/ToastContext';
 import ConfirmDialog from '../components/ConfirmDialog';
 import LoadingSpinner from '../components/LoadingSpinner';
+import usePolling from '../hooks/usePolling';
 
 export default function QueueBoard() {
   const [stations, setStations] = useState([]);
@@ -12,74 +13,29 @@ export default function QueueBoard() {
   const [confirmAction, setConfirmAction] = useState(null);
   const { showToast } = useToast();
 
-  // Load stations on mount
-  useEffect(() => {
-    
-    const fetchStations = async () => {
-      try {
-        const data = await api.get('/api/admin/stations');
-        setStations(data.stations || []);
-        // Select first active station
-        const activeStation = (data.stations || []).find(
-          (s) => s.is_active
-        );
-        if (activeStation) {
-          setSelectedStationId(activeStation.id);
-        }
-      } catch (err) {
-        showToast('Failed to load stations', 'error');
-      }
-    };
+  const fetchStations = useCallback(async () => {
+    const data = await api.get('/api/admin/stations');
+    const stationList = data.stations || [];
+    setStations(stationList);
+    // Auto-select first active station if none selected yet
+    setSelectedStationId((prev) => {
+      if (prev) return prev;
+      const active = stationList.find((s) => s.is_active);
+      return active ? active.id : null;
+    });
+  }, []);
 
-    fetchStations();
-  }, [showToast]);
-
-  // Load queue data when station changes
-  useEffect(() => {
+  const fetchQueue = useCallback(async () => {
     if (!selectedStationId) return;
+    const data = await api.get(`/api/admin/queue/${selectedStationId}`);
+    setQueueData(data);
+  }, [selectedStationId]);
 
-    const fetchQueue = async () => {
-      try {
-        const data = await api.get(`/api/admin/queue/${selectedStationId}`);
-        setQueueData(data);
-      } catch (err) {
-        showToast('Failed to load queue', 'error');
-      }
-    };
+  // Poll stations every 3s — drives pill badges
+  usePolling(fetchStations, 3000, []);
 
-    fetchQueue();
-  }, [selectedStationId, showToast]);
-
-  // Polling for queue updates
-  useEffect(() => {
-    if (!selectedStationId || loading) return;
-
-    const pollQueue = async () => {
-      try {
-        const data = await api.get(`/api/admin/queue/${selectedStationId}`);
-        setQueueData(data);
-      } catch {
-        // Silently ignore errors during polling
-      }
-    };
-
-    const pollStations = async () => {
-      try {
-        const data = await api.get('/api/admin/stations');
-        setStations(data.stations || []);
-      } catch {
-        // Silently ignore errors
-      }
-    };
-
-    const queueInterval = setInterval(pollQueue, 5000);
-    const stationInterval = setInterval(pollStations, 5000);
-
-    return () => {
-      clearInterval(queueInterval);
-      clearInterval(stationInterval);
-    };
-  }, [selectedStationId, loading, showToast]);
+  // Poll selected station's queue every 3s — drives the detail view
+  usePolling(fetchQueue, 3000, [selectedStationId], Boolean(selectedStationId));
 
   const getSelectedStation = () => {
     return stations.find((s) => s.id === selectedStationId);
