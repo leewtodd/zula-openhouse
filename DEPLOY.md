@@ -15,7 +15,7 @@ fly auth login
 
 ### 2. Create Fly.io App
 ```bash
-cd /Users/leetodd/Desktop/Projects/zula-openhouse
+cd /Users/leetodd/Projects/zula-openhouse
 fly apps create zula-openhouse
 ```
 
@@ -69,7 +69,7 @@ Use any QR generator (e.g., qr-code-generator.com) with:
 ## Subsequent Deploys
 
 ```bash
-cd /Users/leetodd/Desktop/Projects/zula-openhouse
+cd /Users/leetodd/Projects/zula-openhouse
 git checkout main
 fly deploy --app zula-openhouse
 ```
